@@ -114,6 +114,8 @@ func TestDeclares_AnswersOnlyForSpecRoutes(t *testing.T) {
 	t.Cleanup(func() { e.Close() })
 
 	assert.True(t, e.Declares(http.MethodGet, "/repos/acme/widget/tags"), "the declared route")
+	assert.True(t, e.Declares(http.MethodPost, "/repos/acme/widget/git/tags"), "a declared purge, or the write never drops what it made stale")
+	assert.False(t, e.Declares(http.MethodGet, "/repos/acme/widget/git/tags"), "a purge declares its own method only")
 	assert.False(t, e.Declares(http.MethodPost, "/repos/acme/widget/tags"), "a method no route declares")
 	assert.False(t, e.Declares(http.MethodGet, "/repos/acme/widget/branches"), "a path no route declares")
 	assert.False(t, e.Declares(http.MethodGet, "/repos/acme/widget"), "a prefix of a declared route")

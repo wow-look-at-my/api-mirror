@@ -5,6 +5,7 @@ package mirror
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/wow-look-at-my/go-containers/set"
 	"slices"
 	"strings"
 )
@@ -36,13 +37,13 @@ func eachKeys(res *Resource, ev *Event, payload any, base map[string]string) ([]
 	}
 	k := res.Keys[slices.IndexFunc(res.Keys, func(k Key) bool { return k.Name == st.Field })]
 	out := make([]map[string]string, 0, len(values))
-	seen := map[string]bool{}
+	seen := set.New[string]()
 	for _, v := range values {
 		v = foldKey(k, v)
-		if seen[v] {
+		if seen.Contains(v) {
 			continue
 		}
-		seen[v] = true
+		seen.Add(v)
 		key := make(map[string]string, len(base)+1)
 		for name, val := range base {
 			key[name] = val

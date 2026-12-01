@@ -87,15 +87,18 @@ func TestEachKeyForgetsTheFreshnessOfEverySpelling(t *testing.T) {
 	res, _ := store.Resource("repo")
 	for _, name := range []string{"main", ""} {
 		putRepoRow(t, store, "acme", name)
-		require.NoError(t, store.MarkFresh(context.Background(), "repo", keyString(res, map[string]string{"owner": "acme", "name": name}), time.Now(), time.Hour))
+		require.NoError(t, store.RecordFetched(context.Background(), Freshness{
+			Kind: "repo", Key: keyString(res, map[string]string{"owner": "acme", "name": name}),
+			FetchedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour),
+		}))
 	}
 
 	deliver(t, in, "repository_deleted", repoDelivery("acme", "x", clockLate, map[string]any{"spellings": []any{"main", ""}}))
 
 	for _, name := range []string{"main", ""} {
-		_, ok, err := store.Freshness(context.Background(), "repo", keyString(res, map[string]string{"owner": "acme", "name": name}))
+		f, err := store.Freshness(context.Background(), "repo", keyString(res, map[string]string{"owner": "acme", "name": name}))
 		require.NoError(t, err)
-		assert.False(t, ok, "the freshness of %q is gone", name)
+		assert.Nil(t, f, "the freshness of %q is gone", name)
 	}
 }
 
@@ -130,7 +133,7 @@ func TestValidateEachKeyShape(t *testing.T) {
 }
 
 func TestLoadReadsEachOnAnEventKey(t *testing.T) {
-	spec, err := Load([]byte(testLoadReadsEachOnAnEventKeyXml))
+	spec, err := ParseSpec([]byte(testLoadReadsEachOnAnEventKeyXml))
 	require.NoError(t, err)
 	keys := spec.Events.List[0].Keys
 	require.Len(t, keys, 2)
