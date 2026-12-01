@@ -1,0 +1,20 @@
+<mirror name="t">
+	<upstream base="https://api.example.com"/>
+	<resource name="readme" store="document" ttl="1h">
+		<key name="owner" fold="true"/>
+		<key name="ref"/>
+		<reveal><public>{{ true }}</public></reveal>
+	</resource>
+	<route method="GET" path="/r/{owner}" resource="readme">
+		<param name="ref" type="text" default="" key="true"/>
+	</route>
+	<events path="/webhook" signature-header="X-Hub-Signature-256" type-header="X-Event">
+		<secret>s</secret>
+		<event type="push" resource="readme" unordered="true">
+			<subject>x</subject>
+			<key field="owner">repository.owner.login</key>
+			<key field="ref" each="true" expr='{{ toJson (list .payload.ref "") }}'/>
+			<invalidate reason="the payload names changed files, never their content"/>
+		</event>
+	</events>
+</mirror>

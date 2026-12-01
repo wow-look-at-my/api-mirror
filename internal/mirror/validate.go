@@ -659,6 +659,9 @@ func validateEventKeys(ev *Event, res *Resource) error {
 			return fmt.Errorf("event %q key %q: give it a payload path or an expr, not both and not neither", ev.Type, k.Field)
 		}
 	}
+	if err := validateEachKey(ev); err != nil {
+		return err
+	}
 	named := func(name string) bool {
 		match := func(s Set) bool { return s.Field == name }
 		return slices.ContainsFunc(ev.Keys, match) || slices.ContainsFunc(ev.Sets, match)

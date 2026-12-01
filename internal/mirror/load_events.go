@@ -129,10 +129,10 @@ func buildEvent(n *node) (*Event, error) {
 			}
 			ev.Sets = append(ev.Sets, sets...)
 		case "key":
-			if err := checkAttrs(child, "field", "expr"); err != nil {
+			if err := checkAttrs(child, "field", "expr", "each"); err != nil {
 				return nil, err
 			}
-			k := Set{Field: child.Attr("field"), Expr: child.Attr("expr")}
+			k := Set{Field: child.Attr("field"), Expr: child.Attr("expr"), Each: child.Attr("each") == "true"}
 			if k.Expr == "" {
 				from, err := textOf(child)
 				if err != nil {

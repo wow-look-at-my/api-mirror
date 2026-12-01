@@ -349,10 +349,19 @@ func (i *Ingest) apply(ctx context.Context, d *Delivery) (DeliveryDisposition, e
 				return i.store.DeleteAll(ctx, res)
 			}
 		}
-		if _, err := del(ctx, res, key); err != nil {
-			return DeliveryFailed, err
+		keys, err := eachKeys(res, ev, d.Payload, key)
+		if err != nil {
+			return DeliveryFailed, fmt.Errorf("event %q: %w", ev.Type, err)
 		}
-		i.forgetFreshness(ctx, res, key, ev.Invalidate.Every)
+		if len(keys) == 0 {
+			return DeliveryIgnored, nil
+		}
+		for _, k := range keys {
+			if _, err := del(ctx, res, k); err != nil {
+				return DeliveryFailed, err
+			}
+			i.forgetFreshness(ctx, res, k, ev.Invalidate.Every)
+		}
 		i.prune(ctx)
 		return DeliveryInvalidated, nil
 	}
@@ -414,6 +423,10 @@ func ingestKey(res *Resource, ev *Event, payload any) (key, sent map[string]stri
 	key = make(map[string]string, len(res.Keys))
 	sent = map[string]string{}
 	for _, k := range res.Keys {
+		if st, ok := eachKey(ev); ok && st.Field == k.Name {
+			// eachKeys fills this component, once per value.
+			continue
+		}
 		v, from, err := keyValue(ev, k, payload)
 		if err != nil {
 			return nil, nil, fmt.Errorf("resource %q: key %q: %w", res.Name, k.Name, err)
