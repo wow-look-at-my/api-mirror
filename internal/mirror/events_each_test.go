@@ -4,13 +4,71 @@ import _ "embed"
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// dirDocs is a document resource whose ref key comes after a dir key. A
+// drop by ref names a key with a gap in it.
+func dirDocs(s *Spec) {
+	s.Resources = append(s.Resources, &Resource{
+		Name:   "dirdoc",
+		Store:  StoreDocument,
+		TTL:    time.Hour,
+		Keys:   []Key{{Name: "owner"}, {Name: "dir"}, {Name: "ref"}},
+		Reveal: &Reveal{Public: "true"},
+	})
+	s.Routes = append(s.Routes, &Route{
+		Method: "GET", Path: "/docs/{owner}/{dir*}", Resource: "dirdoc",
+		Query: []QueryParam{{Name: "ref", Type: FieldText, Key: true}},
+	})
+	s.Events = &Events{
+		Path:            "/webhook",
+		Secret:          testSecret,
+		SignatureHeader: "X-Hub-Signature-256",
+		TypeHeader:      "X-Event",
+		List: []*Event{{
+			Type:      "push",
+			Resource:  "dirdoc",
+			Subject:   "push:{{ .payload.owner }}",
+			Unordered: true,
+			Keys: []Set{
+				{Field: "owner", From: "owner"},
+				{Field: "ref", Expr: `{{ toJson .payload.refs }}`, Each: true},
+			},
+			Invalidate: &Invalidate{Reason: "the payload names changed files, never their content"},
+		}},
+	}
+}
+
+// A drop under a key with a gap still lets the next reader refetch and serve
+// the new answer.
+func TestEachKeyDropUnderAGapIsRefetched(t *testing.T) {
+	var calls atomic.Int32
+	e, _ := newTestEngine(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := calls.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"path":%q,"n":%d}`, r.URL.Path, n)
+	}), dirDocs)
+
+	require.Equal(t, string(OutcomeMiss), get(t, e, "/docs/acme/a/b?ref=main").Header().Get("X-Mirror-Cache"))
+	require.Equal(t, string(OutcomeMiss), get(t, e, "/docs/acme/a/b?ref=dev").Header().Get("X-Mirror-Cache"))
+	require.Equal(t, string(OutcomeHit), get(t, e, "/docs/acme/a/b?ref=main").Header().Get("X-Mirror-Cache"))
+
+	deliver(t, ingestFor(t, e), "push", map[string]any{"owner": "acme", "refs": []any{"main"}})
+
+	rec := get(t, e, "/docs/acme/a/b?ref=main")
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, string(OutcomeMiss), rec.Header().Get("X-Mirror-Cache"))
+	assert.Contains(t, rec.Body.String(), `"n":3`)
+	assert.Equal(t, string(OutcomeHit), get(t, e, "/docs/acme/a/b?ref=dev").Header().Get("X-Mirror-Cache"), "another ref keeps its row")
+}
 
 // eachSpec drops the repo rows under every name the payload lists. The
 // payload names one thing under several spellings, as a push names a ref.
