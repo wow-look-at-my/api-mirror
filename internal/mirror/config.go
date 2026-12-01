@@ -581,6 +581,8 @@ type Set struct {
 	Expr  string // or template source
 	// AllowNull writes a null the payload states, instead of leaving
 	AllowNull bool
+	// Each makes Expr render a JSON array of strings. An invalidate then drops the rows under each value.
+	Each bool
 }
 
 // Invalidate drops the stored row for this event's subject.

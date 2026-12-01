@@ -12,6 +12,7 @@
 	<route method="GET" path="/repos/{owner}/{repo}/tags" resource="tags_list" list="true">
 		<param name="page" type="int" default="1" min="1" max="100" key="true"/>
 	</route>
+	<purge method="POST" path="/repos/{owner}/{repo}/git/tags" resource="tags_list"/>
 	<events path="/webhook" signature-header="X-Hub-Signature-256" type-header="X-GitHub-Event">
 		<secret><value name="env.EMBED_TEST_SECRET"/></secret>
 		<event type="create" resource="tags_list" clock="repository.pushed_at"

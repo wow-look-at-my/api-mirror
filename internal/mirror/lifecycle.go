@@ -62,7 +62,7 @@ func (e *Engine) Close() error {
 	return errors.Join(e.notify.Close(), e.store.Close())
 }
 
-// Declares reports whether a route answers method on path, an escaped URL
+// Declares reports whether a route or a purge answers method on path, an escaped URL
 // path. It applies a <rewrite> first and uses the matcher dispatch uses.
 func (e *Engine) Declares(method, path string) bool {
 	if p, ok := e.rewritePath(path); ok {
@@ -73,6 +73,16 @@ func (e *Engine) Declares(method, path string) bool {
 			continue
 		}
 		if params, ok := matchPath(rt.Path, path); ok && rt.admits(params) {
+			return true
+		}
+	}
+	// A declared write must reach the engine too, or its purge never runs and
+	// the rows it made stale stay served.
+	for _, p := range e.spec.Purges {
+		if p.Method != method {
+			continue
+		}
+		if _, ok := matchPath(p.Path, path); ok {
 			return true
 		}
 	}

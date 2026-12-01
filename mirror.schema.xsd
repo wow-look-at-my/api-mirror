@@ -407,6 +407,8 @@
 				<xs:complexType mixed="true">
 					<xs:attribute name="field" type="xs:string" use="required"/>
 					<xs:attribute name="expr" type="xs:string"/>
+					<!-- expr renders a JSON array; an invalidate drops the rows under each value. -->
+					<xs:attribute name="each" type="xs:boolean"/>
 				</xs:complexType>
 			</xs:element>
 			<!-- The payload path whose object becomes a document resource's answer. -->
