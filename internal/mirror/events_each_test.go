@@ -4,7 +4,7 @@ import _ "embed"
 
 import (
 	"context"
-	"fmt"
+	"encoding/json"
 	"net/http"
 	"sync/atomic"
 	"testing"
@@ -54,7 +54,7 @@ func TestEachKeyDropUnderAGapIsRefetched(t *testing.T) {
 	e, _ := newTestEngine(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n := calls.Add(1)
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"path":%q,"n":%d}`, r.URL.Path, n)
+		require.NoError(t, json.NewEncoder(w).Encode(map[string]any{"path": r.URL.Path, "n": n}))
 	}), dirDocs)
 
 	require.Equal(t, string(OutcomeMiss), get(t, e, "/docs/acme/a/b?ref=main").Header().Get("X-Mirror-Cache"))
