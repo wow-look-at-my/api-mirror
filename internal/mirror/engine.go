@@ -457,7 +457,11 @@ func (e *Engine) serve(w *recorder, r *http.Request, m *match) {
 		return
 	}
 	if err == nil && outcome == OutcomeHit && e.rowDropped(ctx, m, res, kind, key) {
-		// A delivery dropped the row after it was fetched, so this reader refetches.
+		// A delivery dropped the row after it was fetched, so this reader
+		// refetches.
+		if _, derr := e.store.DeleteFreshness(ctx, kind, key); derr != nil {
+			logf("forget %s %s: %v", kind, key, derr)
+		}
 		outcome, err = e.fresh.Refresh(ctx, kind, key)
 	}
 	if err != nil {
